@@ -126,6 +126,7 @@ export const githubFallbackRepos: GitHubRepoSnapshot[] = [
 export const githubFallbackProfile = {
   login: "Maheshmsss",
   htmlUrl: "https://github.com/Maheshmsss",
+  bio: null as string | null,
   publicRepos: 10,
   followers: 0,
 };

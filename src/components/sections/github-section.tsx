@@ -75,6 +75,9 @@ export async function GitHubSection() {
               </span>
               <div>
                 <p className="github-handle">@{overview.profile.login}</p>
+                {overview.profile.bio && (
+                  <p className="github-profile-bio">{overview.profile.bio}</p>
+                )}
                 <p className="github-profile-note">
                   Public GitHub profile · {profile.location.display}
                 </p>

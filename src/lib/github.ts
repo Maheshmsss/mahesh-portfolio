@@ -20,6 +20,7 @@ const MAX_EVENTS = 4;
 interface GitHubUserResponse {
   login: string;
   html_url: string;
+  bio: string | null;
   public_repos: number;
   followers: number;
 }
@@ -56,6 +57,7 @@ export interface GitHubOverview {
   profile: {
     login: string;
     htmlUrl: string;
+    bio: string | null;
     publicRepos: number;
     followers: number;
   };
@@ -93,6 +95,11 @@ async function githubFetch<T>(path: string, token?: string): Promise<T> {
     throw new Error(`GitHub API responded with ${response.status}`);
   }
   return (await response.json()) as T;
+}
+
+function normalizeBio(value: string | null | undefined): string | null {
+  const bio = value?.trim();
+  return bio ? bio : null;
 }
 
 function mapRepo(repo: GitHubRepoResponse): GitHubRepoSnapshot {
@@ -249,6 +256,7 @@ export async function getGitHubOverview(): Promise<GitHubOverview> {
     ? {
         login: liveUser.login,
         htmlUrl: liveUser.html_url,
+        bio: normalizeBio(liveUser.bio),
         publicRepos: liveUser.public_repos,
         followers: liveUser.followers,
       }

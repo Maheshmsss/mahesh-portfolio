@@ -10,6 +10,7 @@ import { getGitHubOverview, GITHUB_REVALIDATE_SECONDS } from "@/lib/github";
 const USER = {
   login: "Maheshmsss",
   html_url: "https://github.com/Maheshmsss",
+  bio: "Test bio from the public GitHub profile.",
   public_repos: 12,
   followers: 3,
 };
@@ -138,6 +139,7 @@ describe("getGitHubOverview", () => {
     expect(overview.profile).toEqual({
       login: "Maheshmsss",
       htmlUrl: "https://github.com/Maheshmsss",
+      bio: "Test bio from the public GitHub profile.",
       publicRepos: 12,
       followers: 3,
     });
@@ -157,6 +159,23 @@ describe("getGitHubOverview", () => {
       totalForks: 4,
       topLanguage: "Python",
     });
+  });
+
+  it("normalizes a null, blank, or omitted public bio to null", async () => {
+    vi.stubEnv("GITHUB_TOKEN", "");
+
+    for (const bio of [null, "   ", undefined]) {
+      stubFetch((url) => {
+        if (url.endsWith("/users/Maheshmsss")) {
+          return json({ ...USER, bio });
+        }
+        return liveHandler(url);
+      });
+
+      const overview = await getGitHubOverview();
+      expect(overview.source).toBe("live");
+      expect(overview.profile.bio).toBeNull();
+    }
   });
 
   it("summarizes at most four public events", async () => {
@@ -260,6 +279,7 @@ describe("getGitHubOverview", () => {
     expect(overview.source).toBe("live");
     expect(overview.events).toEqual([]);
     expect(overview.profile.login).toBe(githubFallbackProfile.login);
+    expect(overview.profile.bio).toBeNull();
     expect(overview.profile.publicRepos).toBe(
       Math.max(githubFallbackProfile.publicRepos, 3),
     );

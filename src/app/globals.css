@@ -2358,6 +2358,14 @@ svg {
   color: var(--ink);
 }
 
+.github-profile-bio {
+  margin-top: 5px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
 .github-profile-note {
   margin-top: 3px;
   font-size: 12px;
