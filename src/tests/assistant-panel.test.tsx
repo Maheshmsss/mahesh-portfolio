@@ -34,6 +34,9 @@ vi.mock("@/hooks/use-prefers-reduced-motion", () => ({
 }));
 
 import { AssistantProvider } from "@/components/assistant/assistant-provider";
+// Warm the lazily imported panel during file collection so a cold transform in
+// a busy worker does not eat into the first test's timeout.
+import "@/components/assistant/assistant-panel";
 import { assistantConfig } from "@/content";
 
 function userMessage(id: string, text: string): TestMessage {
@@ -71,9 +74,13 @@ function renderAssistant() {
 async function openAssistant(user: ReturnType<typeof userEvent.setup>) {
   const launcher = screen.getByRole("button", { name: "Ask about Mahesh's work" });
   await user.click(launcher);
-  const dialog = await screen.findByRole("dialog", {
-    name: "Mahesh AI Portfolio Assistant",
-  });
+  // The panel is lazily imported on first open, so the initial transform in a
+  // cold Vitest worker can take longer than the 1 s Testing Library default.
+  const dialog = await screen.findByRole(
+    "dialog",
+    { name: "Mahesh AI Portfolio Assistant" },
+    { timeout: 5000 },
+  );
   return { launcher, dialog };
 }
 

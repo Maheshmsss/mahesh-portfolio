@@ -1,7 +1,9 @@
 "use client";
 
 import {
+  Suspense,
   createContext,
+  lazy,
   useCallback,
   useContext,
   useMemo,
@@ -11,8 +13,15 @@ import {
   type RefObject,
 } from "react";
 import { Sparkles } from "lucide-react";
-import { AssistantPanel } from "@/components/assistant/assistant-panel";
 import { cn } from "@/lib/utils";
+
+// The panel pulls in the AI SDK, Markdown renderer, and Zod. Load it on first
+// open so that code does not sit in the initial bundle of every page.
+const AssistantPanel = lazy(() =>
+  import("@/components/assistant/assistant-panel").then((module) => ({
+    default: module.AssistantPanel,
+  })),
+);
 
 interface AssistantContextValue {
   isOpen: boolean;
@@ -87,10 +96,14 @@ export function AssistantTrigger({
 
 export function AssistantProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
+  // Keep the panel mounted after its first open so closing it preserves the
+  // conversation, while deferring its bundle until a visitor asks for it.
+  const [hasOpened, setHasOpened] = useState(false);
   const triggerRef = useRef<HTMLElement | null>(null);
   const openAssistant = useCallback(() => {
     const active = document.activeElement;
     triggerRef.current = active instanceof HTMLElement ? active : null;
+    setHasOpened(true);
     setIsOpen(true);
   }, []);
   const closeAssistant = useCallback(() => setIsOpen(false), []);
@@ -104,7 +117,11 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     <AssistantContext.Provider value={value}>
       {children}
       <AssistantLauncher />
-      <AssistantPanel />
+      {hasOpened ? (
+        <Suspense fallback={null}>
+          <AssistantPanel />
+        </Suspense>
+      ) : null}
     </AssistantContext.Provider>
   );
 }

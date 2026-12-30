@@ -52,7 +52,10 @@ export function ContactForm() {
   const [tokenNonce, setTokenNonce] = useState(0);
   const [status, setStatus] = useState<FormStatus>("idle");
   const [serverMessage, setServerMessage] = useState("");
+  const [invalidFocusTick, setInvalidFocusTick] = useState(0);
   const successRef = useRef<HTMLDivElement>(null);
+  const alertRef = useRef<HTMLDivElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -96,6 +99,25 @@ export function ContactForm() {
     if (status === "success") successRef.current?.focus();
   }, [status]);
 
+  // Move keyboard focus to the first invalid field after a validation attempt
+  // or a server-side field-error response, so keyboard/screen-reader visitors
+  // land on the field that needs attention.
+  useEffect(() => {
+    if (!invalidFocusTick) return;
+    formRef.current
+      ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+      ?.focus();
+  }, [invalidFocusTick]);
+
+  // When the submit button disables itself during a request it loses focus.
+  // After a server-level error, move focus to the alert so the next Tab starts
+  // from the error instead of the top of the document.
+  useEffect(() => {
+    if (status !== "error" || !serverMessage) return;
+    const hasFieldErrors = Object.values(errors).some(Boolean);
+    if (!hasFieldErrors) alertRef.current?.focus();
+  }, [status, serverMessage, errors]);
+
   const updateField = (field: keyof FormValues, value: string) => {
     setValues((previous) => ({ ...previous, [field]: value }));
     if (field !== "website") {
@@ -124,6 +146,7 @@ export function ContactForm() {
       setErrors(extractContactFieldErrors(parsed.error.issues));
       setStatus("error");
       setServerMessage("");
+      setInvalidFocusTick((tick) => tick + 1);
       return;
     }
 
@@ -164,6 +187,7 @@ export function ContactForm() {
 
       if (payload?.fields) {
         setErrors(payload.fields);
+        setInvalidFocusTick((tick) => tick + 1);
       }
       setStatus("error");
       setServerMessage(
@@ -230,6 +254,7 @@ export function ContactForm() {
 
   return (
     <form
+      ref={formRef}
       className="contact-card contact-form"
       onSubmit={handleSubmit}
       noValidate
@@ -361,7 +386,12 @@ export function ContactForm() {
       </div>
 
       {status === "error" && serverMessage && (
-        <div className="form-alert" role="alert">
+        <div
+          ref={alertRef}
+          className="form-alert"
+          role="alert"
+          tabIndex={-1}
+        >
           <AlertCircle size={17} aria-hidden="true" />
           <p>{serverMessage}</p>
         </div>

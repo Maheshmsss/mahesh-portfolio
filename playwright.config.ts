@@ -36,7 +36,8 @@ export default defineConfig({
     // so the unconfigured paths are tested deterministically. Keeping
     // OPENAI_BASE_URL as an empty string also guards the startup
     // normalization in `src/instrumentation.ts`: an unset variable and a blank
-    // placeholder must behave identically.
+    // placeholder must behave identically before the chat route falls back to
+    // Groq's OpenAI-compatible endpoint.
     command: `npm run start -- -p ${PORT} -H 127.0.0.1`,
     url: baseURL,
     reuseExistingServer: !isCI,

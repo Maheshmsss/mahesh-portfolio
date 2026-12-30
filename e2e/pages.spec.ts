@@ -382,6 +382,40 @@ test.describe("SEO and discovery metadata", () => {
         .locator('link[rel="canonical"]')
         .getAttribute("href");
       expect(new URL(href!).pathname).toBe(entry.path);
+
+      // Social metadata must be page-specific instead of inheriting the home
+      // layout's title, description, URL, and images.
+      await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
+        "content",
+        entry.title,
+      );
+      await expect(page.locator('meta[property="og:description"]')).toHaveAttribute(
+        "content",
+        entry.description,
+      );
+      const ogUrl = await page
+        .locator('meta[property="og:url"]')
+        .getAttribute("content");
+      expect(new URL(ogUrl!).pathname).toBe(entry.path);
+      const ogImage = await page
+        .locator('meta[property="og:image"]')
+        .getAttribute("content");
+      expect(new URL(ogImage!).pathname).toBe("/opengraph-image");
+      await expect(page.locator('meta[name="twitter:title"]')).toHaveAttribute(
+        "content",
+        entry.title,
+      );
+      await expect(
+        page.locator('meta[name="twitter:description"]'),
+      ).toHaveAttribute("content", entry.description);
+      await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
+        "content",
+        "summary_large_image",
+      );
+      const twitterImage = await page
+        .locator('meta[name="twitter:image"]')
+        .getAttribute("content");
+      expect(new URL(twitterImage!).pathname).toBe("/twitter-image");
     }
 
     await page.goto("/projects/customer-support-resolution-agent");

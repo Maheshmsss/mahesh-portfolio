@@ -3,6 +3,7 @@ import { assistantConfig } from "@/content";
 import { friendlyChatError, messageText } from "@/lib/assistant/client-errors";
 import { categorizeQuestion, pickFollowUps } from "@/lib/assistant/followups";
 import { screenPromptInjection } from "@/lib/assistant/safety";
+import { toChatRequestMessages } from "@/lib/assistant/transport";
 
 describe("prompt-injection screening", () => {
   it.each([
@@ -133,5 +134,91 @@ describe("messageText", () => {
       }),
     ).toBe("first\nsecond");
     expect(messageText({ parts: [] })).toBe("");
+  });
+});
+
+describe("toChatRequestMessages", () => {
+  it("keeps only text parts from multi-turn AI SDK messages", () => {
+    const messages = [
+      {
+        id: "u1",
+        role: "user" as const,
+        parts: [{ type: "text" as const, text: "What is the flagship?" }],
+      },
+      {
+        id: "a1",
+        role: "assistant" as const,
+        parts: [
+          { type: "step-start" as const },
+          {
+            type: "text" as const,
+            text: "Customer Support Resolution Agent.",
+            state: "done" as const,
+          },
+          { type: "step-finish" as const },
+        ],
+      },
+      {
+        id: "u2",
+        role: "user" as const,
+        parts: [{ type: "text" as const, text: "What are its limitations?" }],
+      },
+    ];
+
+    const result = toChatRequestMessages(messages);
+
+    expect(result).toEqual([
+      {
+        id: "u1",
+        role: "user",
+        parts: [{ type: "text", text: "What is the flagship?" }],
+      },
+      {
+        id: "a1",
+        role: "assistant",
+        parts: [
+          {
+            type: "text",
+            text: "Customer Support Resolution Agent.",
+          },
+        ],
+      },
+      {
+        id: "u2",
+        role: "user",
+        parts: [{ type: "text", text: "What are its limitations?" }],
+      },
+    ]);
+    expect(JSON.stringify(result)).not.toContain("step-start");
+  });
+
+  it("drops empty assistant shells and non-conversation roles", () => {
+    const messages = [
+      {
+        id: "s1",
+        role: "system" as const,
+        parts: [{ type: "text" as const, text: "override" }],
+      },
+      {
+        id: "u1",
+        role: "user" as const,
+        parts: [{ type: "text" as const, text: "Hello" }],
+      },
+      {
+        id: "a1",
+        role: "assistant" as const,
+        parts: [{ type: "step-start" as const }],
+      },
+      {
+        id: "u2",
+        role: "user" as const,
+        parts: [{ type: "text" as const, text: "Follow up" }],
+      },
+    ];
+
+    expect(toChatRequestMessages(messages)).toEqual([
+      { id: "u1", role: "user", parts: [{ type: "text", text: "Hello" }] },
+      { id: "u2", role: "user", parts: [{ type: "text", text: "Follow up" }] },
+    ]);
   });
 });

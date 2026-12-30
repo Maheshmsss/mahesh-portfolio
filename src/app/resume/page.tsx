@@ -4,14 +4,15 @@ import { ArrowLeft, ArrowUpRight, MapPin } from "lucide-react";
 import { education, profile, projects, skillGroups } from "@/content";
 import { GithubIcon } from "@/components/icons/github-icon";
 import { PrintButton } from "@/components/resume/print-button";
+import { pageMetadata } from "@/lib/metadata";
 import { formatDate } from "@/lib/utils";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Resume",
   description:
     "Printable resume of Mahesh Chandra Nayak — entry-level AI Engineer and AI Forward Deployed Engineer candidate in Hyderabad.",
-  alternates: { canonical: "/resume" },
-};
+  path: "/resume",
+});
 
 export default function ResumePage() {
   return (

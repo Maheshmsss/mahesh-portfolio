@@ -42,7 +42,8 @@ jobs:
         run: npm run typecheck
 
       # Unit, component, and API-route tests. No provider credentials are
-      # needed: OpenAI, Resend, Upstash, and GitHub calls are mocked.
+      # needed: Groq (through the OpenAI-compatible adapter), Resend, Upstash,
+      # and GitHub calls are mocked.
       - name: Unit, component, and API tests
         run: npm test
 

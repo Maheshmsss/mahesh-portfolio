@@ -341,3 +341,36 @@ test.describe("Mobile navigation", () => {
     expect(overflow).toBeLessThanOrEqual(1);
   });
 });
+
+test.describe("Footer", () => {
+  test("keeps footer links clickable above the floating assistant launcher", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    await page.evaluate(() =>
+      window.scrollTo({
+        top: document.documentElement.scrollHeight,
+        behavior: "instant",
+      }),
+    );
+
+    const privacy = page.locator('.footer-bottom-links a[href="/privacy"]');
+    await expect(privacy).toBeVisible();
+    await expect
+      .poll(() =>
+        privacy.evaluate((element) => {
+          const rect = element.getBoundingClientRect();
+          const topElement = document.elementFromPoint(
+            rect.left + rect.width / 2,
+            rect.top + rect.height / 2,
+          );
+          return topElement === element || element.contains(topElement);
+        }),
+      )
+      .toBe(true);
+
+    await privacy.click();
+    await expect(page).toHaveURL(/\/privacy$/);
+  });
+});

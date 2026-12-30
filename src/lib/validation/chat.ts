@@ -3,6 +3,7 @@ import type { UIMessage } from "ai";
 
 export const CHAT_LIMITS = {
   maxInputChars: 1500,
+  maxAssistantTextChars: 6000,
   maxMessagesInRequest: 24,
   maxContextMessages: 12,
   maxTotalContextChars: 9000,
@@ -12,7 +13,6 @@ export const CHAT_LIMITS = {
 
 const textPartSchema = z.object({
   type: z.literal("text"),
-  text: z.string().min(1).max(CHAT_LIMITS.maxInputChars),
   state: z.enum(["streaming", "done"]).optional(),
 });
 
@@ -20,15 +20,42 @@ const textPartSchema = z.object({
  * Only plain-text user/assistant messages are accepted from the browser.
  * System messages, tool calls, files, and unknown roles are rejected by the
  * schema, so client input cannot add server instructions or invoke tools.
+ *
+ * Visitor input is capped at 1500 characters per part. Assistant turns carry
+ * the model's previous answer back as history, which can legitimately exceed
+ * that, so they get a separate (still bounded) limit; the recent-context window
+ * applies its own total-character budget before anything reaches the provider.
  */
-const uiMessageSchema = z.object({
+const userMessageSchema = z.object({
   id: z.string().min(1).max(80),
-  role: z.enum(["user", "assistant"]),
+  role: z.literal("user"),
   parts: z
-    .array(textPartSchema)
+    .array(
+      textPartSchema.extend({
+        text: z.string().min(1).max(CHAT_LIMITS.maxInputChars),
+      }),
+    )
     .min(1)
     .max(CHAT_LIMITS.maxPartsPerMessage),
 });
+
+const assistantMessageSchema = z.object({
+  id: z.string().min(1).max(80),
+  role: z.literal("assistant"),
+  parts: z
+    .array(
+      textPartSchema.extend({
+        text: z.string().min(1).max(CHAT_LIMITS.maxAssistantTextChars),
+      }),
+    )
+    .min(1)
+    .max(CHAT_LIMITS.maxPartsPerMessage),
+});
+
+const uiMessageSchema = z.discriminatedUnion("role", [
+  userMessageSchema,
+  assistantMessageSchema,
+]);
 
 export const chatRequestSchema = z
   .object({

@@ -21,7 +21,7 @@ a streaming **AI portfolio assistant** and a **contact form**.
 | **About, skills, education** | Categorized skills (AI Engineering, Backend, AI Evaluation, Infrastructure) with evidence pointers and **no percentages or progress bars**; education entries only. |
 | **GitHub section** | Server-side GitHub API integration (profile, repositories, public events) cached for 6 hours with a per-request/all-request failure path that falls back to a dated snapshot. The UI labels live data and snapshot data differently. |
 | **Resume** | A real `/resume` page with a Print / Save as PDF button — not a fake PDF file. |
-| **AI portfolio assistant** | "Ask about Mahesh's work" launcher opens "Mahesh AI Portfolio Assistant": streamed answers over a server-owned, verified-data-only system prompt, suggested follow-ups, stop, retry, copy, clear, prompt-injection refusal, rate and size limits, mobile full-screen, keyboard accessible. |
+| **AI portfolio assistant** | "Ask about Mahesh's work" launcher opens "Mahesh AI Portfolio Assistant": streamed answers from Groq (through its OpenAI-compatible API) over a server-owned, verified-data-only system prompt, suggested follow-ups, stop, retry, copy, clear, prompt-injection refusal, rate and size limits, mobile full-screen, keyboard accessible. The panel bundle (AI SDK, Markdown renderer) loads only on first open. |
 | **Contact form** | Accessible validated form with honest loading/success/error states, anti-spam timing token, honeypot, layered rate limiting, and Resend delivery. When email is not configured it says so instead of pretending to send. |
 | **Discovery & legal** | Per-page metadata, canonical URLs, Open Graph and Twitter cards (generated images), JSON-LD (`Person`, `WebSite`, `SoftwareSourceCode`, `BreadcrumbList`), `sitemap.xml`, `robots.txt`, `/privacy` policy, branded 404. |
 | **Theme & motion** | Dark graphite default, warm off-white ink, amber signal accent, mint for verified/evidence states; persistent light theme; reduced-motion support; no flash of the wrong theme. |
@@ -37,7 +37,7 @@ Versions are pinned in `package.json`.
 | Styling | Tailwind CSS `4.3.5` plus hand-authored design tokens and component styles in `src/app/globals.css` |
 | Motion | Motion `15.0.3` (with a hydration-safe reduced-motion hook) |
 | Icons | `lucide-react` `1.96.0` |
-| AI | Vercel AI SDK `7.1.22` (`streamText`, UI message streams) with `@ai-sdk/openai` `4.0.145` and `@ai-sdk/react` `4.0.218` |
+| AI | Vercel AI SDK `7.1.22` (`streamText`, UI message streams) with `@ai-sdk/openai` `4.0.145` and `@ai-sdk/react` `4.0.218`, calling Groq's OpenAI-compatible API (default model `openai/gpt-oss-120b`) |
 | Assistant rendering | `react-markdown` `10.1.0` + `remark-gfm` `4.0.1` (no raw HTML) |
 | Validation | Zod `4.6.7` (strict schemas for chat and contact payloads) |
 | Email | Resend `6.51.2` |
@@ -69,8 +69,9 @@ Browser
   │
   ├─ POST /api/chat ──▶ origin → rate limit → 32 KB body → strict Zod → latest-is-user
   │                      → injection screen (canned refusal, no model call)
-  │                      → missing key? 503 chat_not_configured
-  │                      → streamText(server-owned prompt, temp 0.2, 700 output tokens)
+  │                      → missing OPENAI_API_KEY? 503 chat_not_configured
+  │                      → streamText via Groq's OpenAI-compatible API
+  │                        (server-owned prompt, temp 0.2, 700 output tokens)
   │
   ├─ GET  /api/contact/token ──▶ HMAC-signed { timestamp, nonce } (2.5 s – 2 h validity)
   │
@@ -83,6 +84,7 @@ Server-only helpers
   ├─ src/lib/api/rate-limit.ts  chat 20 / 10 min, contact 3 / 10 min; hashed IP keys
   ├─ src/lib/github.ts          GitHub REST with 6 h revalidate + dated fallback snapshot
   ├─ src/lib/site-url.ts        canonical origin resolution
+  ├─ src/lib/env.ts             server-only env access; Groq endpoint and model defaults
   └─ src/instrumentation.ts     treats a blank OPENAI_BASE_URL like an unset one
 ```
 
@@ -112,12 +114,13 @@ Full request flows, design decisions, and the testing strategy are in
 │  ├─ hooks/                       # hydration-safe reduced-motion hook
 │  ├─ lib/
 │  │  ├─ api/                      # http guards, rate limiting
-│  │  ├─ assistant/                # prompt builder, injection screen, follow-ups, client error mapping
+│  │  ├─ assistant/                # prompt, injection screen, follow-ups, errors, request normalization
 │  │  ├─ security/                 # contact form timing token
 │  │  ├─ validation/               # Zod schemas and limits
 │  │  ├─ contact.ts                # Resend email construction and sending
 │  │  ├─ env.ts                    # server-only env access
 │  │  ├─ github.ts                 # GitHub integration + fallback
+│  │  ├─ metadata.ts               # per-page canonical, Open Graph, and Twitter metadata
 │  │  └─ site-url.ts               # canonical URL resolution
 │  ├─ tests/                       # Vitest unit, component, and API-route tests
 │  ├─ instrumentation.ts           # startup normalization for blank OPENAI_BASE_URL
@@ -143,7 +146,7 @@ npm run dev
 Open `http://localhost:3000`. No credentials are needed to browse the site:
 
 - The **assistant** shows an honest "not connected to an AI provider yet" message
-  (`503 chat_not_configured`) until `OPENAI_API_KEY` is set.
+  (`503 chat_not_configured`) until `OPENAI_API_KEY` holds a Groq API key.
 - The **contact form** validates and issues tokens, then reports that email
   delivery is not configured (`503 email_not_configured`) until the Resend
   values are set.
@@ -156,12 +159,22 @@ Only `NEXT_PUBLIC_SITE_URL` reaches the browser. Every other value is read on
 the server through `src/lib/env.ts` and must never be exposed with a
 `NEXT_PUBLIC_` prefix.
 
+The assistant uses **Groq's OpenAI-compatible API** through `@ai-sdk/openai`. The
+variable names stay `OPENAI_*` to match the adapter, but they hold Groq values:
+`OPENAI_API_KEY` must be a Groq API key, `OPENAI_BASE_URL` points at
+`https://api.groq.com/openai/v1`, and `OPENAI_MODEL` selects a Groq model. The
+default model, `openai/gpt-oss-120b`, was verified as a current Groq production
+model against Groq's supported-models and deprecation pages on 30 Dec 2026;
+`openai/gpt-oss-20b` is the lower-cost, faster alternative. Avoid deprecated
+Groq model IDs such as `llama-3.1-8b-instant` and `llama-3.3-70b-versatile`,
+which Groq lists as deprecated for free and developer tiers.
+
 | Variable | Needed for | Behavior when absent |
 | --- | --- | --- |
 | `NEXT_PUBLIC_SITE_URL` | Canonical origin for metadata, sitemap, robots, OG, JSON-LD | Falls back to `VERCEL_PROJECT_PRODUCTION_URL`, then `VERCEL_URL`, then `http://localhost:3000`. Set it explicitly once the production domain is known. |
-| `OPENAI_API_KEY` | Live assistant answers | `/api/chat` returns `503 chat_not_configured`; the UI explains and offers Retry. |
-| `OPENAI_MODEL` | Assistant model | Defaults to `gpt-4o-mini`. |
-| `OPENAI_BASE_URL` | Optional OpenAI-compatible provider | Unset uses `api.openai.com`. A blank value is normalized away at server start (`src/instrumentation.ts`); a non-empty malformed value fails loudly. |
+| `OPENAI_API_KEY` | Live assistant answers through Groq (a Groq API key, created at <https://console.groq.com/keys>) | `/api/chat` returns `503 chat_not_configured`; the UI explains and offers Retry. |
+| `OPENAI_MODEL` | Groq model ID | Defaults to `openai/gpt-oss-120b`. GPT-OSS models get `reasoning_effort: "low"` to keep reasoning short; other model IDs are sent without that option. |
+| `OPENAI_BASE_URL` | OpenAI-compatible provider endpoint | Defaults to `https://api.groq.com/openai/v1`. A blank value is normalized away at server start (`src/instrumentation.ts`) and the Groq default is used; a non-empty malformed value fails loudly. |
 | `GITHUB_TOKEN` | Higher GitHub API rate limit for the GitHub section | Public unauthenticated requests; on failure the dated snapshot is shown. No token is required for the site to work. |
 | `RESEND_API_KEY`, `CONTACT_FROM_EMAIL`, `CONTACT_TO_EMAIL` | Contact form delivery | All three are required together; otherwise `503 email_not_configured`. |
 | `CONTACT_FORM_SECRET` | Signs the contact form timing token | **Required in production** (≥ 16 characters). Missing/short in production makes the token endpoint return `503 contact_not_configured`. Non-production uses a fixed dev-only secret. |
@@ -191,22 +204,29 @@ the Chromium project. Install the browser once with
 
 **What is covered**
 
-- **Vitest — 16 files, 160 tests:** chat and contact API routes (mocked
-  providers), request guards (origin, content type, size limits, schema),
-  rate-limit buckets and fail-closed behavior, timing-token signing/expiry,
-  injection screening, prompt grounding, follow-up selection, GitHub
-  integration and fallback, content invariants (no published phone/CGPA, hidden
-  unconfirmed contacts, ProofChain pilot framing, no percentage skill bars),
-  header navigation and mobile menu, theme provider/toggle, assistant panel,
-  contact form, workflow visual, reduced-motion hook, and the HTTP helpers.
-- **Playwright — 5 specs, 39 tests:**
+- **Vitest — 18 files, 172 tests:** chat and contact API routes (mocked
+  providers), a real AI SDK adapter chat test against a stubbed Groq streaming
+  response (Groq URL, bearer key, `max_completion_tokens`, low reasoning effort,
+  and reasoning text kept out of the UI stream), AI provider environment
+  configuration (Groq base URL and model defaults and overrides, missing or
+  blank `OPENAI_API_KEY`, blank `OPENAI_BASE_URL` startup normalization),
+  request guards (origin, content type, size limits, role-specific chat schema),
+  chat transport normalization, rate-limit buckets and fail-closed behavior,
+  timing-token signing/expiry, injection screening, prompt grounding, follow-up
+  selection, GitHub integration and fallback, content invariants (no published
+  phone/CGPA, hidden unconfirmed contacts, ProofChain pilot framing, no
+  percentage skill bars), header navigation and mobile menu, theme
+  provider/toggle, assistant panel, contact form (including focus movement on
+  errors), workflow visual, reduced-motion hook, and the HTTP helpers.
+- **Playwright — 5 specs, 40 tests:**
   - `home.spec.ts` — sections, animated workflow and reduced-motion end state,
     scroll-spy navigation, resume button, theme persistence and no-flash,
-    skip link, no horizontal overflow at five widths, mobile menu.
+    skip link, no horizontal overflow at five widths, mobile menu, and footer
+    links staying clickable above the floating assistant launcher.
   - `pages.spec.ts` — project library, four honest case studies, ProofChain
     pilot framing, 404 slugs, printable resume, privacy policy, branded 404,
-    canonical/OG/Twitter/JSON-LD metadata, `robots.txt`, `sitemap.xml`, favicon,
-    security headers.
+    page-specific canonical/Open Graph/Twitter metadata, JSON-LD,
+    `robots.txt`, `sitemap.xml`, favicon, security headers.
   - `assistant.spec.ts` — open/focus/Escape/focus-restore, header and backdrop
     close, deterministic injection refusal with copy/follow-ups/clear, honest
     `503 chat_not_configured` plus retry, mobile full-screen, and API guards
@@ -224,12 +244,21 @@ the Chromium project. Install the browser once with
 - **CI:** `.github/workflows/ci.yml` runs lint, typecheck, Vitest, a production
   build, and Playwright on Node 22 for pushes and pull requests to `main`.
 
-**What is _not_ exercised here:** live OpenAI, Resend, Upstash, or authenticated
-GitHub calls. No credentials were configured in this environment, so those
-provider paths are implemented, unit-tested with mocks, and documented, but have
-not been run against the real services. Use the post-deployment checklist in
-[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) to verify them after configuring
-credentials.
+**Live provider verification:** the Groq assistant path was exercised manually
+on 30 Dec 2026 against live Groq from local `.env.local` (outside the automated
+suite): `/api/chat` and the browser panel streamed single- and multi-turn
+answers (HTTP 200), Stop, Copy, Clear, follow-ups, close/reopen persistence and
+focus restore worked, Retry recovered after a simulated failure, unverified
+personal data and off-topic questions were refused, an injection attempt
+returned the canned refusal without a model call, the 21st request in 10
+minutes returned `429` with `Retry-After`, and an invalid key produced the
+friendly streamed error without leaking the key or stack. The GitHub section
+loaded live public data. Live **Resend, Upstash, and authenticated GitHub calls
+were not exercised** because no credentials were configured. The automated
+Vitest, Playwright, and CI runs force provider credentials blank so those paths
+stay deterministic. Use the post-deployment checklist in
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) to verify every live service after
+configuring credentials.
 
 **Last local verification** (Windows, Node `v26.5.0`, against the production
 build):
@@ -238,9 +267,17 @@ build):
 | --- | --- |
 | `npm run lint` | 0 errors, 0 warnings |
 | `npm run typecheck` | passed |
-| `npm test` | 16 files passed, 160 tests passed |
+| `npm test` | 18 files passed, 172 tests passed |
 | `npm run build` | production build succeeded, all routes generated |
-| `npm run test:e2e` | 39 passed (Chromium) |
+| `npx playwright test` | 40 passed (Chromium) |
+
+Lighthouse on the production build (home page, `CONTACT_FORM_SECRET` set so the
+contact token request succeeds): mobile **99 performance / 100 accessibility /
+100 best-practices / 100 SEO** (FCP and LCP ≈ 0.9 s, TBT 140 ms, CLS 0, total
+weight ≈ 394 KiB); desktop **100 / 100 / 100 / 100** (FCP and LCP ≈ 0.3 s,
+TBT 0 ms, CLS 0). Without `CONTACT_FORM_SECRET` the expected token `503` adds a
+console entry and lowers best-practices to 96. The assistant panel chunk loads
+only on first open (one extra chunk, ≈0.4 s in local checks).
 
 ## Security summary
 
@@ -310,8 +347,11 @@ been configured.
 - **No live deployment** exists yet; `NEXT_PUBLIC_SITE_URL` is blank in
   `.env.example`. The repository uses `https://your-project.vercel.app` only as
   a placeholder comment.
-- **Live provider paths are unverified** against real OpenAI, Resend, Upstash,
-  or authenticated GitHub responses in this environment.
+- **Live provider paths outside Groq are unverified.** The Groq assistant was
+  verified manually against the live API locally on 30 Dec 2026, but automated
+  tests and CI still run with credentials blank. Resend, Upstash, and
+  authenticated GitHub calls have not been exercised against live services in
+  this environment.
 - **In-memory rate limiting is per process.** Without Upstash, limits do not
   coordinate across serverless instances; configure Upstash Redis in
   production.

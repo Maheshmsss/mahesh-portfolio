@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { pageMetadata } from "@/lib/metadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Privacy Policy",
   description:
     "How this portfolio handles contact-form messages, AI assistant questions, rate limiting, local theme preferences, and hosting logs.",
-  alternates: { canonical: "/privacy" },
-};
+  path: "/privacy",
+});
 
 const EFFECTIVE_DATE = "29 December 2026";
 
@@ -61,9 +62,9 @@ export default function PrivacyPage() {
             <p>
               When you ask the assistant a question, your message and the recent
               conversation window are sent from your browser to this site&apos;s
-              server and then to the configured AI provider (OpenAI by default,
-              or an OpenAI-compatible provider if the site owner configures one)
-              so a response can be generated.
+              server and then to the configured AI provider (currently Groq,
+              through its OpenAI-compatible API) so a response can be
+              generated.
             </p>
             <p>
               The assistant answers only from verified portfolio information.

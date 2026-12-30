@@ -33,6 +33,7 @@ import {
   messageText,
 } from "@/lib/assistant/client-errors";
 import { pickFollowUps } from "@/lib/assistant/followups";
+import { toChatRequestMessages } from "@/lib/assistant/transport";
 import { CHAT_LIMITS } from "@/lib/validation/chat";
 import { cn } from "@/lib/utils";
 
@@ -41,10 +42,10 @@ const INITIAL_SUGGESTIONS = assistantConfig.suggestions.slice(0, 4);
 function createTransport() {
   return new DefaultChatTransport<UIMessage>({
     api: "/api/chat",
-    // Send only the conversation. The server derives everything else and
-    // validates this body strictly.
+    // Send only plain-text conversation turns. The server derives everything
+    // else and validates this body strictly.
     prepareSendMessagesRequest: ({ messages }) => ({
-      body: { messages },
+      body: { messages: toChatRequestMessages(messages) },
     }),
   });
 }

@@ -8,20 +8,33 @@ function read(name: string): string | undefined {
   return value ? value : undefined;
 }
 
+/**
+ * Groq's OpenAI-compatible API endpoint. The assistant keeps the existing
+ * `OPENAI_*` variable names for the `@ai-sdk/openai` adapter, but requests go
+ * to Groq by default. `OPENAI_BASE_URL` can override the endpoint.
+ */
+export const GROQ_OPENAI_BASE_URL = "https://api.groq.com/openai/v1";
+
+/**
+ * Default Groq production model, verified against Groq's supported-models and
+ * deprecation pages on 2026-12-30. `openai/gpt-oss-20b` is the lower-cost,
+ * faster alternative. Override with `OPENAI_MODEL`.
+ */
+export const GROQ_DEFAULT_MODEL = "openai/gpt-oss-120b";
+
 export interface OpenAISettings {
   apiKey: string;
   model: string;
-  baseURL?: string;
+  baseURL: string;
 }
 
 export function getOpenAISettings(): OpenAISettings | null {
   const apiKey = read("OPENAI_API_KEY");
   if (!apiKey) return null;
-  const baseURL = read("OPENAI_BASE_URL");
   return {
     apiKey,
-    model: read("OPENAI_MODEL") ?? "gpt-4o-mini",
-    ...(baseURL ? { baseURL } : {}),
+    model: read("OPENAI_MODEL") ?? GROQ_DEFAULT_MODEL,
+    baseURL: read("OPENAI_BASE_URL") ?? GROQ_OPENAI_BASE_URL,
   };
 }
 

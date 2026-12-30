@@ -20,7 +20,7 @@ form, and the assistant.
 | `/resume` | `src/app/resume/page.tsx` | Static printable resume. |
 | `/privacy` | `src/app/privacy/page.tsx` | Static. |
 | `not-found` | `src/app/not-found.tsx` | Branded 404. |
-| `/api/chat` | `src/app/api/chat/route.ts` | Dynamic, Node runtime, `maxDuration = 30`. |
+| `/api/chat` | `src/app/api/chat/route.ts` | Dynamic, Node runtime, `maxDuration = 60`. |
 | `/api/contact` | `src/app/api/contact/route.ts` | Dynamic, Node runtime. |
 | `/api/contact/token` | `src/app/api/contact/token/route.ts` | Dynamic, Node runtime. |
 | `/robots.txt`, `/sitemap.xml` | `src/app/robots.ts`, `sitemap.ts` | Generated from `getSiteUrl()` and the project list. |
@@ -101,9 +101,16 @@ as a controlled local pilot, and skills have no percentage scores.
   `triggerRef` at click time, because the floating launcher hides itself while
   the panel is open. On close, the panel restores focus to that element or, if
   it is gone, to the launcher.
-- `AssistantPanel` uses `useChat` from `@ai-sdk/react` with a
-  `DefaultChatTransport` whose `prepareSendMessagesRequest` posts only
-  `{ messages }` to `/api/chat`. The panel:
+- `AssistantPanel` is loaded with `React.lazy` + `Suspense` the first time a
+  visitor opens the assistant, then kept mounted so closing preserves the
+  conversation. This keeps the AI SDK, Markdown renderer, Zod, and panel code
+  out of the initial page bundle. It uses `useChat` from
+  `@ai-sdk/react` with a `DefaultChatTransport` whose
+  `prepareSendMessagesRequest` passes messages through
+  `toChatRequestMessages` (`src/lib/assistant/transport.ts`). That helper strips
+  non-text protocol parts such as `step-start` before posting only
+  `{ messages }` to `/api/chat`, so follow-up turns satisfy the server's strict
+  schema. The panel:
   - renders a modal dialog (`role="dialog"`, `aria-modal`, labelled by its
     title), traps Tab focus, closes on Escape, the header button, or the
     backdrop, locks body scroll, and moves focus to the composer on open;
@@ -112,8 +119,9 @@ as a controlled local pilot, and skills have no percentage scores.
     streaming, a retry button after an error, per-message copy, a clear
     conversation button, and follow-up suggestions chosen from the last answer;
   - maps error codes to honest messages (`src/lib/assistant/client-errors.ts`):
-    `chat_not_configured` explains that the server has no `OPENAI_API_KEY`,
-    rate limits explain when to retry, and other failures offer Retry;
+    `chat_not_configured` explains that the server has no `OPENAI_API_KEY`
+    (which holds the Groq API key), rate limits explain when to retry, and
+    other failures offer Retry;
   - becomes a full-screen panel at `max-width: 640px`.
 - `AssistantMarkdown` renders with `react-markdown` + `remark-gfm` and custom
   element renderers. Raw HTML is not rendered (react-markdown escapes it), and
@@ -136,9 +144,12 @@ as a controlled local pilot, and skills have no percentage scores.
    - `messages` is a non-empty array of at most 24 items; `.strict()` rejects
      unknown top-level keys.
    - Each message has an `id` (1–80 chars), a `role` of only `"user"` or
-     `"assistant"`, and 1–6 text parts (`type: "text"`, text 1–1500 chars,
-     optional `state`). System messages, tool calls, files, and other roles
-     cannot pass the schema, so clients cannot inject server instructions.
+     `"assistant"`, and 1–6 text parts (`type: "text"`, optional `state`).
+     Visitor text is capped at 1500 characters per part; assistant history is
+     capped separately at 6000 characters because a streamed answer can exceed
+     the visitor limit before the 9000-character context window trims it.
+     System messages, tool calls, files, and other roles cannot pass the
+     schema, so clients cannot inject server instructions.
    - The latest message must be from the user (`400 invalid_request`).
 5. **Injection screen** (`screenPromptInjection`) runs over **every**
    user-authored turn joined together, so an injection cannot be hidden in
@@ -146,33 +157,49 @@ as a controlled local pilot, and skills have no percentage scores.
    jailbreak modes, role overrides, secret/environment exfiltration, delimiter
    spoofing, and encoded-instruction requests. A match returns a canned refusal
    streamed in the UI-message protocol (`start`, `text-start`, `text-delta`,
-   `text-end`, `finish`) **without calling OpenAI**. The screen is a
-   high-confidence pre-filter, not a complete boundary; the server-owned
+   `text-end`, `finish`) **without calling the model provider**. The screen is
+   a high-confidence pre-filter, not a complete boundary; the server-owned
    instructions are the primary control.
 6. **Context window** — `selectRecentMessages` keeps at most 12 recent messages
    and 9,000 characters, starting on a user turn and always keeping the latest
    user message.
-7. **Provider configuration** — `getOpenAISettings()` needs `OPENAI_API_KEY`;
-   otherwise `503 chat_not_configured`.
-8. **Streaming** — `streamText` with the server-built instructions, converted
-   messages, `temperature: 0.2`, `maxOutputTokens: 700`, and the request abort
-   signal. `toUIMessageStream` maps provider errors to a friendly message and
-   `createUIMessageStreamResponse` returns `Cache-Control: no-store` and
-   `X-Content-Type-Options: nosniff`.
+7. **Provider configuration** — `getOpenAISettings()` (`src/lib/env.ts`) needs
+   `OPENAI_API_KEY`, which holds a Groq API key; otherwise `503
+   chat_not_configured`. `OPENAI_BASE_URL` defaults to Groq's
+   OpenAI-compatible endpoint `https://api.groq.com/openai/v1`, and
+   `OPENAI_MODEL` defaults to `openai/gpt-oss-120b`, a Groq production model
+   verified against Groq's documentation on 30 Dec 2026 (`openai/gpt-oss-20b`
+   is the lower-cost alternative).
+8. **Streaming** — `createOpenAI({ apiKey, baseURL })` is built per request and
+   `streamText` calls `openai.chat(model)` through Groq's OpenAI-compatible
+   Chat Completions API with the server-built instructions, converted
+   messages, `temperature: 0.2`, and the request abort signal.
+   `providerOptions.openai.maxCompletionTokens: 700` sends Groq's recommended
+   `max_completion_tokens` parameter (not the deprecated `max_tokens`). For the
+   GPT-OSS model family, `providerOptions.openai.reasoningEffort` is set to
+   `"low"` so reasoning tokens and latency stay small for short portfolio
+   answers; other model IDs are sent without that option because Groq rejects
+   unsupported reasoning efforts. `toUIMessageStream` maps
+   provider errors to a friendly message and `createUIMessageStreamResponse`
+   returns `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
+   The route exports `maxDuration = 60` so long comparison answers have room to
+   finish instead of being cut off under serverless limits.
 
 `GET /api/chat` returns `405` with `Allow: POST`.
 
 ### Startup normalization — `src/instrumentation.ts`
 
-`@ai-sdk/openai` evaluates `createOpenAI()` at module scope and throws
-`AI_InvalidArgumentError` when `OPENAI_BASE_URL` exists but is an empty string —
-a common state when a placeholder `.env` file leaves optional keys blank. That
-would turn every `/api/chat` request (even the `405` for `GET`) into a 500.
-`register()` runs once on server start (Node.js runtime only) and deletes
-`OPENAI_BASE_URL` when it is blank, so blank behaves like unset. Non-empty
-values are left alone so a malformed URL fails visibly instead of silently
-falling back to OpenAI. The Playwright config keeps `OPENAI_BASE_URL: ""` to
-cover this.
+`@ai-sdk/openai` evaluates its default `createOpenAI()` at module scope and
+throws `AI_InvalidArgumentError` when `OPENAI_BASE_URL` exists but is an empty
+string — a common state when a placeholder `.env` file leaves optional keys
+blank. That would turn every `/api/chat` request (even the `405` for `GET`)
+into a 500. `register()` runs once on server start (Node.js runtime only) and
+deletes `OPENAI_BASE_URL` when it is blank, so blank behaves like unset and
+`getOpenAISettings()` falls back to Groq's OpenAI-compatible endpoint.
+Non-empty values are left alone so a malformed URL fails visibly instead of
+silently falling back to the default endpoint. The Playwright config keeps
+`OPENAI_BASE_URL: ""` to cover this, and `src/tests/env.test.ts` unit-tests the
+normalization directly.
 
 ## 5. Contact form
 
@@ -275,8 +302,12 @@ and a 6-second timeout each. Optional `GITHUB_TOKEN` adds a bearer token.
 - `getSiteUrl()` (`src/lib/site-url.ts`) resolves `NEXT_PUBLIC_SITE_URL` →
   `VERCEL_PROJECT_PRODUCTION_URL` → `VERCEL_URL` → `http://localhost:3000`.
 - Metadata is defined in `src/app/layout.tsx` (title template, canonical,
-  Open Graph, Twitter card, robots, keywords) with page-level overrides for
-  projects, resume, privacy, and the project library.
+  Open Graph, Twitter card, robots, keywords). Subpages build their metadata
+  with `pageMetadata()` (`src/lib/metadata.ts`), which sets the canonical URL
+  plus matching Open Graph/Twitter title, description, URL, and the shared
+  generated images. Next.js replaces nested metadata objects instead of
+  deep-merging them, so without this helper subpages would inherit the home
+  title, description, and URL.
 - The home page emits JSON-LD for `Person` and `WebSite`; each project page
   emits `SoftwareSourceCode` and `BreadcrumbList`.
 - `sitemap.ts` lists the home page, project library, four case studies, resume,
@@ -298,10 +329,19 @@ trade-off rather than an oversight.
 
 - **Vitest** (`vitest.config.mts`, `jsdom`, `src/tests/setup.ts`): unit tests
   for pure logic, component tests with Testing Library, and API-route tests
-  that call the exported `POST`/`GET` handlers with `Request` objects while
-  mocking `ai`, `@ai-sdk/openai`, `resend`, and `fetch`. Environment variables
-  are stubbed per test (`vi.stubEnv`), and the in-memory rate limiter and cached
-  limiters are reset between tests.
+  that call the exported `POST`/`GET` handlers with `Request` objects.
+  `src/tests/api-chat.test.ts` mocks `ai` and `@ai-sdk/openai` to assert the
+  route's provider arguments, while `src/tests/chat-provider.test.ts` runs the
+  real AI SDK `streamText` + `@ai-sdk/openai` adapter against a stubbed Groq
+  streaming response (mocked `fetch`) to verify the Groq URL, bearer key,
+  `max_completion_tokens`, `reasoning_effort`, streamed text, and that
+  reasoning tokens are not exposed. Other API-route tests mock `resend` and
+  `fetch`. Environment variables are stubbed per test (`vi.stubEnv`), and the
+  in-memory rate limiter and cached limiters are reset between tests. Provider
+  configuration is covered directly in `src/tests/env.test.ts` (Groq
+  endpoint/model defaults, overrides, missing key, blank `OPENAI_BASE_URL`
+  normalization) and through `/api/chat`, including the `503
+  chat_not_configured` path when `OPENAI_API_KEY` is absent.
 - **Playwright** (`playwright.config.ts`, `e2e/`): runs against `next start`
   (the production build), not the dev server. The web server is started with
   all provider credentials blank, so unconfigured behavior is deterministic.
@@ -309,7 +349,9 @@ trade-off rather than an oversight.
   opacity-fade interference, and API guard tests set `Origin` explicitly
   (production rejects missing origins) and use distinct `x-forwarded-for`
   addresses so rate-limit buckets do not bleed across tests. `home.spec.ts`
-  separately verifies the animated workflow under normal motion.
+  separately verifies the animated workflow under normal motion. The E2E
+  suite also checks page-specific Open Graph/Twitter metadata on subpages and
+  that the floating launcher does not cover footer links at full scroll.
 - **CI** (`.github/workflows/ci.yml`): Node 22, `npm ci`, lint, typecheck,
   Vitest, Chromium install, production build, Playwright, and artifact upload
   of the HTML report and failure traces.
@@ -322,5 +364,10 @@ trade-off rather than an oversight.
 - Regex injection screening catches common patterns; the server-owned prompt and
   output limits are the main controls. The assistant is a portfolio Q&A guide,
   not a hardened general-purpose chatbot.
+- The assistant's live Groq call path is not exercised by automated tests; the
+  suite mocks the AI SDK and asserts the Groq base URL, default model, request
+  options, and unconfigured behavior. It was verified manually against live
+  Groq locally on 30 Dec 2026 (streaming, multi-turn, stop/retry, refusals,
+  rate limit, invalid-key error); CI remains credential-free.
 - The GitHub section depends on a third-party API and displays a dated snapshot
   whenever it is unavailable.

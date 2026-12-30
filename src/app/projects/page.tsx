@@ -4,14 +4,15 @@ import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { projects } from "@/content";
 import { GithubIcon } from "@/components/icons/github-icon";
 import { ProjectCard } from "@/components/projects/project-card";
+import { pageMetadata } from "@/lib/metadata";
 import { absoluteUrl } from "@/lib/site-url";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Projects",
   description:
     "Four public AI engineering projects by Mahesh Chandra Nayak: a flagship support resolution agent, an accessibility gap auditor, a controlled evidence-intelligence pilot, and an automated EDA workspace.",
-  alternates: { canonical: "/projects" },
-};
+  path: "/projects",
+});
 
 export default function ProjectsPage() {
   const jsonLd = {

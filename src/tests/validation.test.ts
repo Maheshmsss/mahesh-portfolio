@@ -184,6 +184,35 @@ describe("chat request validation", () => {
     expect(chatRequestSchema.safeParse({ messages: tooMany }).success).toBe(false);
   });
 
+  it("accepts long assistant history but keeps the visitor input limit", () => {
+    const longAnswer = "a".repeat(CHAT_LIMITS.maxInputChars + 1);
+    expect(longAnswer.length).toBeLessThanOrEqual(CHAT_LIMITS.maxAssistantTextChars);
+
+    const history = chatRequestSchema.safeParse({
+      messages: [
+        userMessage("u1", "Summarize the projects."),
+        assistantMessage("a1", longAnswer),
+        userMessage("u2", "Which one is the flagship?"),
+      ],
+    });
+    expect(history.success).toBe(true);
+
+    expect(
+      chatRequestSchema.safeParse({
+        messages: [userMessage("u1", longAnswer)],
+      }).success,
+    ).toBe(false);
+    expect(
+      chatRequestSchema.safeParse({
+        messages: [
+          userMessage("u1", "Hello"),
+          assistantMessage("a1", "a".repeat(CHAT_LIMITS.maxAssistantTextChars + 1)),
+          userMessage("u2", "Follow up"),
+        ],
+      }).success,
+    ).toBe(false);
+  });
+
   it("joins text parts into plain message text", () => {
     expect(
       messageText({

@@ -58,11 +58,21 @@ function contactPosts(fetchMock: ReturnType<typeof vi.fn>) {
 
 const VALID_MESSAGE = "I would like to talk about the AI Engineer role on your team.";
 
+async function pasteInto(
+  user: ReturnType<typeof userEvent.setup>,
+  label: RegExp,
+  value: string,
+) {
+  const field = screen.getByLabelText(label);
+  await user.click(field);
+  await user.paste(value);
+}
+
 async function fillValidForm(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByLabelText(/^Name/), "Asha Rao");
-  await user.type(screen.getByLabelText(/^Email/), "asha@example.com");
-  await user.type(screen.getByLabelText(/Company or role/), "Acme AI");
-  await user.type(screen.getByLabelText(/^Message/), VALID_MESSAGE);
+  await pasteInto(user, /^Name/, "Asha Rao");
+  await pasteInto(user, /^Email/, "asha@example.com");
+  await pasteInto(user, /Company or role/, "Acme AI");
+  await pasteInto(user, /^Message/, VALID_MESSAGE);
 }
 
 describe("ContactForm", () => {
@@ -102,6 +112,8 @@ describe("ContactForm", () => {
       "Please include at least 20 characters so Mahesh has enough context.",
     );
     expect(contactPosts(fetchMock)).toHaveLength(0);
+    // Keyboard focus lands on the first field that needs attention.
+    await waitFor(() => expect(name).toHaveFocus());
 
     // Editing a field clears its error immediately.
     await user.type(name, "A");
@@ -114,10 +126,10 @@ describe("ContactForm", () => {
     render(<ContactForm />);
     await flushAsync();
 
-    await user.type(screen.getByLabelText(/^Name/), "  Asha Rao  ");
-    await user.type(screen.getByLabelText(/^Email/), "  ASHA@Example.com ");
-    await user.type(screen.getByLabelText(/Company or role/), "  Acme AI ");
-    await user.type(screen.getByLabelText(/^Message/), VALID_MESSAGE);
+    await pasteInto(user, /^Name/, "  Asha Rao  ");
+    await pasteInto(user, /^Email/, "  ASHA@Example.com ");
+    await pasteInto(user, /Company or role/, "  Acme AI ");
+    await pasteInto(user, /^Message/, VALID_MESSAGE);
 
     // A bot-style value in the hidden honeypot is forwarded, not blocked client-side.
     fireEvent.change(document.getElementById("contact-website")!, {
@@ -206,6 +218,9 @@ describe("ContactForm", () => {
     expect(alert).toHaveTextContent(
       "The contact form isn't fully configured yet. Please try again later.",
     );
+    // Focus moves to the alert because the submit button was disabled while
+    // sending and lost focus.
+    await waitFor(() => expect(alert).toHaveFocus());
     // The visitor's message is preserved so nothing is lost.
     expect(screen.getByLabelText(/^Name/)).toHaveValue("Asha Rao");
     expect(screen.getByLabelText(/^Message/)).toHaveValue(VALID_MESSAGE);

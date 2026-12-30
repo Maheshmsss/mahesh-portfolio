@@ -20,6 +20,7 @@ import {
 import { GithubIcon } from "@/components/icons/github-icon";
 import { ArchitectureBlueprint } from "@/components/projects/architecture-blueprint";
 import { InlineCodeText } from "@/components/ui/inline-code-text";
+import { pageMetadata } from "@/lib/metadata";
 import { absoluteUrl } from "@/lib/site-url";
 import { cn, formatDate } from "@/lib/utils";
 
@@ -40,12 +41,12 @@ export async function generateMetadata({
   const project = getProjectBySlug(slug);
   if (!project) return { title: "Project not found" };
 
-  return {
+  return pageMetadata({
     title: project.name,
     description: project.summary,
-    alternates: { canonical: `/projects/${project.slug}` },
+    path: `/projects/${project.slug}`,
     keywords: [...project.keywords],
-  };
+  });
 }
 
 export default async function ProjectPage({ params }: ProjectPageProps) {

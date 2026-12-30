@@ -225,7 +225,7 @@ describe("chat endpoint", () => {
     expect(aiMocks.streamText).not.toHaveBeenCalled();
   });
 
-  it("returns 503 chat_not_configured when no OpenAI key is present", async () => {
+  it("returns 503 chat_not_configured when the provider API key is missing", async () => {
     const response = await chatPost(
       chatRequest({ messages: [user("u1", "What is the flagship project?")] }),
     );
@@ -235,13 +235,17 @@ describe("chat endpoint", () => {
     const payload = await response.json();
     expect(payload.code).toBe("chat_not_configured");
     expect(payload.error).toContain("OPENAI_API_KEY");
+    expect(console.error).toHaveBeenCalledWith(
+      "[chat] OPENAI_API_KEY is not configured.",
+    );
+    expect(openaiMocks.createOpenAI).not.toHaveBeenCalled();
     expect(aiMocks.streamText).not.toHaveBeenCalled();
   });
 
-  it("streams an assistant answer with server-owned instructions and conservative settings", async () => {
-    vi.stubEnv("OPENAI_API_KEY", "sk-test-key");
-    vi.stubEnv("OPENAI_MODEL", "gpt-test-mini");
-    vi.stubEnv("OPENAI_BASE_URL", "https://llm.example/v1");
+  it("streams an assistant answer through Groq with server-owned instructions and conservative settings", async () => {
+    vi.stubEnv("OPENAI_API_KEY", "gsk-test-key");
+    vi.stubEnv("OPENAI_MODEL", "");
+    vi.stubEnv("OPENAI_BASE_URL", "");
     aiMocks.streamText.mockReturnValue({ stream: mockStreamingText("Mocked answer about the flagship.") });
 
     const response = await chatPost(
@@ -261,19 +265,21 @@ describe("chat endpoint", () => {
 
     const body = await readAll(response);
     expect(body).toContain("Mocked answer about the flagship.");
-    expect(body).not.toContain("sk-test-key");
+    expect(body).not.toContain("gsk-test-key");
 
     expect(openaiMocks.createOpenAI).toHaveBeenCalledWith({
-      apiKey: "sk-test-key",
-      baseURL: "https://llm.example/v1",
+      apiKey: "gsk-test-key",
+      baseURL: "https://api.groq.com/openai/v1",
     });
-    expect(openaiMocks.chat).toHaveBeenCalledWith("gpt-test-mini");
+    expect(openaiMocks.chat).toHaveBeenCalledWith("openai/gpt-oss-120b");
     expect(aiMocks.streamText).toHaveBeenCalledTimes(1);
 
     const call = aiMocks.streamText.mock.calls[0][0] as Record<string, unknown>;
     expect(call.instructions).toBe(ASSISTANT_SYSTEM_PROMPT);
     expect(call.temperature).toBe(0.2);
-    expect(call.maxOutputTokens).toBe(700);
+    expect(call.providerOptions).toEqual({
+      openai: { maxCompletionTokens: 700, reasoningEffort: "low" },
+    });
     expect(call.model).toEqual({ modelId: "mock-model" });
     expect(call.abortSignal).toBeInstanceOf(AbortSignal);
     expect(call.messages).toEqual([
@@ -283,10 +289,10 @@ describe("chat endpoint", () => {
     ]);
   });
 
-  it("uses the default model and omits baseURL when not configured", async () => {
-    vi.stubEnv("OPENAI_API_KEY", "sk-test-key");
-    vi.stubEnv("OPENAI_MODEL", "");
-    vi.stubEnv("OPENAI_BASE_URL", "");
+  it("honors OPENAI_BASE_URL and OPENAI_MODEL overrides and omits GPT-OSS-only options for other models", async () => {
+    vi.stubEnv("OPENAI_API_KEY", "gsk-test-key");
+    vi.stubEnv("OPENAI_MODEL", "gpt-test-mini");
+    vi.stubEnv("OPENAI_BASE_URL", "https://llm.example/v1");
     aiMocks.streamText.mockReturnValue({ stream: mockStreamingText("ok") });
 
     const response = await chatPost(
@@ -294,14 +300,22 @@ describe("chat endpoint", () => {
     );
     expect(response.status).toBe(200);
     await readAll(response);
-    expect(openaiMocks.createOpenAI).toHaveBeenCalledWith({ apiKey: "sk-test-key" });
-    expect(openaiMocks.chat).toHaveBeenCalledWith("gpt-4o-mini");
+    expect(openaiMocks.createOpenAI).toHaveBeenCalledWith({
+      apiKey: "gsk-test-key",
+      baseURL: "https://llm.example/v1",
+    });
+    expect(openaiMocks.chat).toHaveBeenCalledWith("gpt-test-mini");
+
+    const call = aiMocks.streamText.mock.calls[0][0] as Record<string, unknown>;
+    expect(call.providerOptions).toEqual({
+      openai: { maxCompletionTokens: 700 },
+    });
   });
 
   it("returns 502 chat_failed when the provider throws before streaming", async () => {
-    vi.stubEnv("OPENAI_API_KEY", "sk-test-key");
+    vi.stubEnv("OPENAI_API_KEY", "gsk-test-key");
     aiMocks.streamText.mockImplementation(() => {
-      throw new Error("provider exploded with sk-test-key");
+      throw new Error("provider exploded with gsk-test-key");
     });
 
     const response = await chatPost(
@@ -310,7 +324,7 @@ describe("chat endpoint", () => {
     expect(response.status).toBe(502);
     const payload = await response.json();
     expect(payload.code).toBe("chat_failed");
-    expect(JSON.stringify(payload)).not.toContain("sk-test-key");
+    expect(JSON.stringify(payload)).not.toContain("gsk-test-key");
     expect(JSON.stringify(payload)).not.toContain("provider exploded");
   });
 

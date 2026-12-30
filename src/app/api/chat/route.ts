@@ -33,7 +33,16 @@ import {
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
+// Long "compare everything" questions regularly take 5–10 s and can exceed 30 s
+// when Groq queues the request. 60 s stays within common serverless limits while
+// giving the stream room to finish instead of being cut off mid-answer.
+export const maxDuration = 60;
+
+// Groq's GPT-OSS models are reasoning models. A low reasoning effort keeps
+// latency and token use small for short, grounded portfolio answers while
+// leaving most of the 700-token budget for the visible response. Other model
+// IDs are sent without this option because Groq rejects unsupported values.
+const GROQ_REASONING_MODELS = /^openai\/gpt-oss-(?:20b|120b)$/i;
 
 function streamRefusal(text: string, headers: HeadersInit): Response {
   const stream = createUIMessageStream({
@@ -149,15 +158,27 @@ export async function POST(request: Request) {
   try {
     const openai = createOpenAI({
       apiKey: settings.apiKey,
-      ...(settings.baseURL ? { baseURL: settings.baseURL } : {}),
+      baseURL: settings.baseURL,
     });
+    const reasoningEffort: "low" | undefined = GROQ_REASONING_MODELS.test(
+      settings.model,
+    )
+      ? "low"
+      : undefined;
 
     const result = streamText({
       model: openai.chat(settings.model),
       instructions: ASSISTANT_SYSTEM_PROMPT,
       messages: await convertToModelMessages(selected),
       temperature: 0.2,
-      maxOutputTokens: 700,
+      providerOptions: {
+        openai: {
+          // Groq recommends `max_completion_tokens` over the deprecated
+          // `max_tokens` parameter for Chat Completions requests.
+          maxCompletionTokens: 700,
+          ...(reasoningEffort ? { reasoningEffort } : {}),
+        },
+      },
       abortSignal: request.signal,
     });
 
