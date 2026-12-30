@@ -36,6 +36,7 @@ export default function HomePage() {
         image: absoluteUrl("/icon.svg"),
         jobTitle: profile.role,
         description: profile.summary,
+        email: profile.publicEmail ?? undefined,
         address: {
           "@type": "PostalAddress",
           addressLocality: profile.location.city,
@@ -46,7 +47,9 @@ export default function HomePage() {
           "@type": "CollegeOrUniversity",
           name: item.institution,
         })),
-        sameAs: [profile.githubUrl],
+        sameAs: [profile.githubUrl, profile.linkedinUrl].filter(
+          (url): url is string => Boolean(url),
+        ),
         knowsAbout: skillGroups.flatMap((group) =>
           group.skills.map((skill) => skill.name),
         ),

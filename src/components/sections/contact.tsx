@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { ArrowUpRight, FileText, Mail, MapPin } from "lucide-react";
-import { profile } from "@/content";
+import { linkedinDisplay, profile } from "@/content";
 import { ContactForm } from "@/components/sections/contact-form";
 import { GithubIcon } from "@/components/icons/github-icon";
+import { LinkedinIcon } from "@/components/icons/linkedin-icon";
 
 export function Contact() {
   return (
@@ -37,6 +38,42 @@ export function Contact() {
           </div>
 
           <ul className="contact-channels">
+            {profile.publicEmail && (
+              <li>
+                <a
+                  href={`mailto:${profile.publicEmail}`}
+                  className="contact-channel"
+                >
+                  <span className="contact-channel-icon" aria-hidden="true">
+                    <Mail size={17} />
+                  </span>
+                  <span>
+                    <strong>Email</strong>
+                    <span>{profile.publicEmail}</span>
+                  </span>
+                  <ArrowUpRight size={15} aria-hidden="true" />
+                </a>
+              </li>
+            )}
+            {profile.linkedinUrl && (
+              <li>
+                <a
+                  href={profile.linkedinUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="contact-channel"
+                >
+                  <span className="contact-channel-icon" aria-hidden="true">
+                    <LinkedinIcon size={17} />
+                  </span>
+                  <span>
+                    <strong>LinkedIn</strong>
+                    <span>{linkedinDisplay}</span>
+                  </span>
+                  <ArrowUpRight size={15} aria-hidden="true" />
+                </a>
+              </li>
+            )}
             <li>
               <a
                 href={profile.githubUrl}
@@ -65,20 +102,6 @@ export function Contact() {
                 </span>
                 <ArrowUpRight size={15} aria-hidden="true" />
               </Link>
-            </li>
-            <li>
-              <div className="contact-channel contact-channel--static">
-                <span className="contact-channel-icon" aria-hidden="true">
-                  <Mail size={17} />
-                </span>
-                <span>
-                  <strong>Contact form</strong>
-                  <span>
-                    Best route for messages. A direct email and LinkedIn URL are
-                    not published yet.
-                  </span>
-                </span>
-              </div>
             </li>
             <li>
               <div className="contact-channel contact-channel--static">

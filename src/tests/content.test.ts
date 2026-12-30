@@ -57,15 +57,18 @@ describe("portfolio content integrity", () => {
     expect(corpus).not.toMatch(/live demo at|deployed at https?:\/\//);
   });
 
-  it("keeps unconfirmed personal details private", () => {
-    expect(profile.publicEmail).toBeNull();
-    expect(profile.linkedinUrl).toBeNull();
+  it("publishes the configured contact details without unverified personal data", () => {
+    expect(profile.publicEmail).toBe("maheshchnayak24@gmail.com");
+    expect(profile.linkedinUrl).toBe(
+      "https://www.linkedin.com/in/mahesh-chandra-nayak-9a4355376/",
+    );
+    expect(profile.githubUrl).toBe("https://github.com/Maheshmsss");
+    expect(profile.phone).toBeNull();
 
     const publicCorpus = JSON.stringify({ profile, projects, skillGroups, education });
     expect(publicCorpus).not.toMatch(/cgpa/i);
     expect(publicCorpus).not.toMatch(/\+\d{1,3}[\s-]?\d{6,}/);
-    expect(publicCorpus).not.toMatch(/@gmail\.com|@outlook\.com|@yahoo\.com/i);
-    expect(publicCorpus).not.toContain("linkedin.com/in/");
+    expect(publicCorpus).not.toMatch(/@outlook\.com|@yahoo\.com/i);
   });
 
   it("lists only evidence-linked skills in the required categories", () => {
@@ -143,15 +146,18 @@ describe("assistant system prompt", () => {
     expect(ASSISTANT_SYSTEM_PROMPT).toMatch(/not in the verified portfolio information/i);
     expect(ASSISTANT_SYSTEM_PROMPT).toMatch(/never invent/i);
     expect(ASSISTANT_SYSTEM_PROMPT).toMatch(/server-owned/i);
-    expect(ASSISTANT_SYSTEM_PROMPT).toMatch(/direct email.*linkedin/i);
+    expect(ASSISTANT_SYSTEM_PROMPT).toContain("maheshchnayak24@gmail.com");
+    expect(ASSISTANT_SYSTEM_PROMPT).toContain(
+      "https://www.linkedin.com/in/mahesh-chandra-nayak-9a4355376/",
+    );
     expect(ASSISTANT_SYSTEM_PROMPT).toMatch(/never guess an address, phone number, cgpa/i);
+    expect(ASSISTANT_SYSTEM_PROMPT).not.toMatch(/not (?:published|confirmed) yet/i);
   });
 
-  it("does not mention excluded projects or unverified contact data", () => {
+  it("does not mention excluded projects or unverified personal data", () => {
     expect(ASSISTANT_SYSTEM_PROMPT).not.toMatch(/traffic violation/i);
     expect(ASSISTANT_SYSTEM_PROMPT).not.toMatch(/cgpa\s*[:=]\s*\d/i);
-    expect(ASSISTANT_SYSTEM_PROMPT).not.toMatch(/@gmail\.com/i);
-    expect(ASSISTANT_SYSTEM_PROMPT).not.toContain("linkedin.com/in/");
+    expect(ASSISTANT_SYSTEM_PROMPT).not.toMatch(/\+\d{1,3}[\s-]?\d{6,}/);
   });
 
   it("ships a self-contained refusal message", () => {

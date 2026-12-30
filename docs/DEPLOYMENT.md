@@ -11,10 +11,10 @@ Vercel, including the server-side services the interactive features use.
 
 - [ ] Read `src/content/profile.ts`, `projects.ts`, and `skills.ts` and confirm
       every public claim is still accurate.
-- [ ] Decide whether to publish a direct email or LinkedIn URL. Both are
-      intentionally `null` and hidden until you set `publicEmail` /
-      `linkedinUrl` in `src/content/profile.ts`. Never add a phone number or
-      CGPA.
+- [ ] Confirm the public contact details in `src/content/profile.ts`
+      (`publicEmail`, `linkedinUrl`, and `githubUrl`). The contact section,
+      footer, person structured data, and assistant context all read from that
+      one module. Never add a phone number or CGPA.
 - [ ] Confirm the canonical repository path in `siteConfig.repo`
       (`src/content/site.ts`) matches the repository you create. The GitHub
       profile link everywhere is `https://github.com/Maheshmsss`.

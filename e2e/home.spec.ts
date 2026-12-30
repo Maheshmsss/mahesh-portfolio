@@ -119,12 +119,35 @@ test.describe("Home page", () => {
     await expect(
       footer.getByRole("link", { name: /GitHub · Maheshmsss/ }),
     ).toHaveAttribute("href", "https://github.com/Maheshmsss");
+    await expect(
+      footer.getByRole("link", { name: /maheshchnayak24@gmail.com/ }),
+    ).toHaveAttribute("href", "mailto:maheshchnayak24@gmail.com");
+    await expect(
+      footer.getByRole("link", { name: "LinkedIn" }),
+    ).toHaveAttribute(
+      "href",
+      "https://www.linkedin.com/in/mahesh-chandra-nayak-9a4355376/",
+    );
 
-    // Content guardrails: excluded project and unconfirmed personal data stay off the page.
+    const contact = page.locator("#contact");
+    await expect(
+      contact.getByRole("link", { name: /Email maheshchnayak24@gmail.com/ }),
+    ).toHaveAttribute("href", "mailto:maheshchnayak24@gmail.com");
+    await expect(
+      contact.getByRole("link", { name: /^LinkedIn/ }),
+    ).toHaveAttribute(
+      "href",
+      "https://www.linkedin.com/in/mahesh-chandra-nayak-9a4355376/",
+    );
+    await expect(
+      contact.getByRole("link", { name: /GitHub github\.com\/Maheshmsss/ }),
+    ).toHaveAttribute("href", "https://github.com/Maheshmsss");
+    await expect(contact).not.toContainText("not published yet");
+
+    // Content guardrails: excluded project and unverified personal data stay off the page.
     const bodyText = (await page.locator("body").innerText()).toLowerCase();
     expect(bodyText).not.toContain("traffic violation");
     expect(bodyText).not.toMatch(/cgpa/);
-    expect(bodyText).not.toMatch(/linkedin\.com\/in\//);
     await expect(page.locator('a[href^="tel:"]')).toHaveCount(0);
   });
 

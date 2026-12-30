@@ -214,7 +214,7 @@ the Chromium project. Install the browser once with
   chat transport normalization, rate-limit buckets and fail-closed behavior,
   timing-token signing/expiry, injection screening, prompt grounding, follow-up
   selection, GitHub integration and fallback, content invariants (no published
-  phone/CGPA, hidden unconfirmed contacts, ProofChain pilot framing, no
+  phone/CGPA, configured public contact links, ProofChain pilot framing, no
   percentage skill bars), header navigation and mobile menu, theme
   provider/toggle, assistant panel, contact form (including focus movement on
   errors), workflow visual, reduced-motion hook, and the HTTP helpers.
@@ -308,11 +308,11 @@ only on first open (one extra chunk, ≈0.4 s in local checks).
 - **Do not invent claims.** Experience, certifications, achievements, metrics,
   clients, deployment URLs, live demos, and user numbers are not published
   unless verified in the content modules and the linked repositories.
-- **Unconfirmed contact details are hidden.** `profile.publicEmail` and
-  `profile.linkedinUrl` are `null` in `src/content/profile.ts` and stay hidden
-  until Mahesh confirms them. No phone number or CGPA is published. The
-  assistant is instructed to say a direct email/LinkedIn is not confirmed and
-  to point to the contact form and GitHub.
+- **Contact details live in one config.** `profile.publicEmail`,
+  `profile.linkedinUrl`, and `profile.githubUrl` in `src/content/profile.ts`
+  feed the contact section, footer, person structured data, and assistant
+  context. Update only that module when a contact detail changes. No phone
+  number or CGPA is published.
 - **Project status is explicit.** Customer Support Resolution Agent is the
   flagship verified locally (not a hosted production deployment, and production
   refund execution is intentionally not implemented). ProofChain AI is a
@@ -367,7 +367,8 @@ been configured.
   rate-limited.
 - **Resume is an HTML page**, printed or saved as PDF by the visitor; there is
   no pre-generated PDF binary.
-- **Direct email and LinkedIn are not published** until Mahesh confirms them.
+- **Contact details are configured in `src/content/profile.ts`** and shared by
+  the contact section, footer, person structured data, and assistant context.
 
 ## Ownership
 

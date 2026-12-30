@@ -1,4 +1,4 @@
-export { profile, education } from "./profile";
+export { profile, linkedinDisplay, education } from "./profile";
 export {
   projects,
   flagshipProject,

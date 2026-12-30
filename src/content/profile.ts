@@ -3,9 +3,9 @@ import type { EducationItem } from "./types";
 /**
  * Public identity and contact details.
  *
- * Only confirmed information is published. When Mahesh confirms a public email
- * address or LinkedIn URL, set `publicEmail` / `linkedinUrl` below: the header,
- * hero, footer and contact section will then show the confirmed links.
+ * Contact links are configured once here and consumed by the contact section,
+ * footer, structured data, and assistant context. Update only this module when
+ * an address or profile URL changes.
  */
 export const profile = {
   name: "Mahesh Chandra Nayak",
@@ -26,10 +26,11 @@ export const profile = {
   availability: "Open to entry-level AI engineering roles",
   githubUrl: "https://github.com/Maheshmsss",
   githubHandle: "Maheshmsss",
-  /** Not confirmed for publication yet. Keep null until approved. */
-  linkedinUrl: null as string | null,
-  /** Not confirmed for publication yet. Keep null until approved. */
-  publicEmail: null as string | null,
+  /** Public LinkedIn profile URL; set to null to hide every LinkedIn link. */
+  linkedinUrl:
+    "https://www.linkedin.com/in/mahesh-chandra-nayak-9a4355376/" as string | null,
+  /** Public email address; set to null to hide every email link. */
+  publicEmail: "maheshchnayak24@gmail.com" as string | null,
   /** Never publish a personal phone number without explicit approval. */
   phone: null,
   summary:
@@ -88,6 +89,13 @@ export const profile = {
     },
   ],
 } as const;
+
+/** Human-readable LinkedIn path derived from the single configured URL. */
+export const linkedinDisplay = profile.linkedinUrl
+  ? profile.linkedinUrl
+      .replace(/^https?:\/\/(?:www\.)?/i, "")
+      .replace(/\/+$/, "")
+  : null;
 
 export const education: EducationItem[] = [
   {

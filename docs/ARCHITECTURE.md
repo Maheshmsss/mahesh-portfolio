@@ -39,7 +39,7 @@ metadata, renders a skip link, and wraps pages in `ThemeProvider` and
 | File | Exports |
 | --- | --- |
 | `site.ts` | `siteConfig` (title, description, keywords, GitHub username, target repo), `navItems`, `assistantConfig` (name, intro, suggestions, categorized follow-ups). |
-| `profile.ts` | Identity, target roles, availability, location, GitHub URL, `linkedinUrl: null`, `publicEmail: null`, `phone: null`, summary, about paragraphs, focus areas, principles, education. |
+| `profile.ts` | Identity, target roles, availability, location, central contact links (`githubUrl`, `linkedinUrl`, `publicEmail`), `linkedinDisplay`, `phone: null`, summary, about paragraphs, focus areas, principles, education. |
 | `projects.ts` | Four `Project` records: status, summary, architecture, features, technologies, decisions, testing evidence recorded in the source repository, limitations, keywords, repository URL, reviewed commit, review dates. Helpers `getProjectBySlug`, `getNextProject`. |
 | `skills.ts` | Four `SkillGroup` records whose skills each carry an evidence pointer. No numeric proficiency. |
 | `github-fallback.ts` | Dated snapshot (captured `2026-12-29`) of the GitHub profile and public repositories, used only when the GitHub API is unavailable. |
@@ -56,9 +56,9 @@ Read once, used everywhere:
 - **Resume** (`src/app/resume/page.tsx`) renders from the same modules.
 - **Sitemap, JSON-LD, metadata, and follow-up suggestions** read the same data.
 
-`src/tests/content.test.ts` guards editorial invariants: unconfirmed contacts
-stay hidden when unset, no phone number or CGPA is present, ProofChain is framed
-as a controlled local pilot, and skills have no percentage scores.
+`src/tests/content.test.ts` guards editorial invariants: public contact links
+come from the central config, no phone number or CGPA is present, ProofChain is
+framed as a controlled local pilot, and skills have no percentage scores.
 
 ## 3. Design system — "Calibrated Signal"
 

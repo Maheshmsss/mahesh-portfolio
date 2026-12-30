@@ -336,13 +336,22 @@ test.describe("SEO and discovery metadata", () => {
       .first()
       .textContent();
     const jsonLd = JSON.parse(jsonLdRaw ?? "{}") as {
-      "@graph"?: Array<{ "@type": string; name?: string; sameAs?: string[] }>;
+      "@graph"?: Array<{
+        "@type": string;
+        name?: string;
+        email?: string;
+        sameAs?: string[];
+      }>;
     };
     const person = jsonLd["@graph"]?.find(
       (node) => node["@type"] === "Person",
     );
     expect(person?.name).toBe("Mahesh Chandra Nayak");
-    expect(person?.sameAs).toEqual(["https://github.com/Maheshmsss"]);
+    expect(person?.email).toBe("maheshchnayak24@gmail.com");
+    expect(person?.sameAs).toEqual([
+      "https://github.com/Maheshmsss",
+      "https://www.linkedin.com/in/mahesh-chandra-nayak-9a4355376/",
+    ]);
   });
 
   test("project pages and the resume expose page-specific metadata", async ({

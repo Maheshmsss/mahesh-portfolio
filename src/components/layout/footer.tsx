@@ -3,6 +3,7 @@ import { ArrowUpRight, FileText, Mail } from "lucide-react";
 import { navItems, profile } from "@/content";
 import { BrandMark } from "@/components/brand-mark";
 import { GithubIcon } from "@/components/icons/github-icon";
+import { LinkedinIcon } from "@/components/icons/linkedin-icon";
 
 export function Footer() {
   const year = new Date().getFullYear();
@@ -80,6 +81,7 @@ export function Footer() {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
+                  <LinkedinIcon size={15} />
                   LinkedIn
                   <ArrowUpRight size={13} aria-hidden="true" />
                 </a>
