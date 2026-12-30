@@ -240,6 +240,21 @@ test.describe("Assistant on mobile", () => {
     await expect(launcher).toBeHidden();
     await expect(dialog.getByLabel("Ask about Mahesh's work")).toBeFocused();
 
+    // The panel animates in with a small upward translate and scale, so wait
+    // for the entrance transform to settle before measuring its final box.
+    await expect
+      .poll(async () => {
+        const current = await dialog.boundingBox();
+        if (!current) return false;
+        return (
+          current.x <= 1 &&
+          current.y <= 1 &&
+          current.width >= 389 &&
+          current.height >= 843
+        );
+      })
+      .toBe(true);
+
     const box = await dialog.boundingBox();
     expect(box).not.toBeNull();
     expect(box!.x).toBeLessThanOrEqual(1);

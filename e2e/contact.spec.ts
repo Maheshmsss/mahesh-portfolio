@@ -136,16 +136,42 @@ test.describe("Contact form submission (browser, no email provider configured)",
   test("rejects an instant submission, then reports the missing email configuration honestly", async ({
     page,
   }) => {
+    // Hold the timing token response until the form is filled so filling the
+    // fields under CI load cannot age the token past the 2.5 s "too fast" window.
+    let markTokenRequested!: () => void;
+    const tokenRequested = new Promise<void>((resolve) => {
+      markTokenRequested = resolve;
+    });
+    let releaseToken!: () => void;
+    const tokenGate = new Promise<void>((resolve) => {
+      releaseToken = resolve;
+    });
+    await page.route("**/api/contact/token", async (route) => {
+      markTokenRequested();
+      await tokenGate;
+      await route.continue();
+    });
+
+    await page.goto("/#contact", { waitUntil: "domcontentloaded" });
+    await tokenRequested;
+    const form = page.getByRole("form", { name: "Contact Mahesh" });
+    await fillContactForm(page);
+
     const tokenResponse = page.waitForResponse(
       (response) =>
         response.url().endsWith("/api/contact/token") &&
         response.request().method() === "GET",
     );
-    await page.goto("/#contact");
+    releaseToken();
     expect((await tokenResponse).status()).toBe(200);
+    // Let the client commit the fetched token to state before submitting.
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        }),
+    );
 
-    const form = page.getByRole("form", { name: "Contact Mahesh" });
-    await fillContactForm(page);
     const submit = form.getByRole("button", { name: "Send message" });
 
     // 1. Submitting within 2.5 seconds of token issue is rejected.
